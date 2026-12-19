@@ -20,7 +20,7 @@ use crate::settings::{Look, Settings};
 use crate::test_mode::{self, Script};
 use crate::theme::{self, ic, Palette};
 use crate::updater::VERSION;
-use crate::{fmt, picker, single_instance, ui, widgets as w};
+use crate::{fmt, picker, single_instance, ui, widgets as w, window};
 
 const SIZE: Vec2 = vec2(960.0, 580.0);
 /// The column's borders, and where the scenery starts.
@@ -44,28 +44,8 @@ pub fn run(kind: Kind) -> eframe::Result {
         Kind::Install => trf!("Instalar o {}", "Install {}", APP_NAME),
         Kind::Uninstall => trf!("Desinstalar o {}", "Uninstall {}", APP_NAME),
     };
-    let mut viewport = egui::ViewportBuilder::default()
-        .with_title(&title)
-        .with_app_id("ae-booster-setup")
-        .with_inner_size(SIZE)
-        .with_resizable(false)
-        .with_maximize_button(false)
-        .with_decorations(false)
-        .with_icon(ui::icon_image());
-    let testing = test_mode::folder().is_some();
-    if testing {
-        viewport = test_mode::out_of_the_way(viewport);
-    }
-    let native = eframe::NativeOptions {
-        viewport,
-        centered: !testing,
-        ..Default::default()
-    };
-    eframe::run_native(
-        &title,
-        native,
-        Box::new(move |cc| Ok(Box::new(Installer::new(cc, kind)))),
-    )
+    let hidden = test_mode::folder().is_some();
+    window::run(&title, "ae-booster-setup", SIZE, hidden, move |cc| Box::new(Installer::new(cc, kind)))
 }
 
 enum Phase {

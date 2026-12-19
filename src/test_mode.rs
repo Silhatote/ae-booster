@@ -2,7 +2,8 @@
 //! in the way of whoever is using it.
 //!
 //! With `AE_BOOSTER_TEST=<folder>`:
-//! - the windows open off screen, without taking the focus or a place in the taskbar;
+//! - the windows open off screen, without taking the focus or a place in the taskbar, and as large as
+//!   on a screen with room for `AE_BOOSTER_TEST_SCREEN` (in points, like `1280x672`);
 //! - the settings and the log live in `<folder>\data`; Steam and the game are looked for in
 //!   `<folder>\steam`, and the running game isn't looked for at all. The folder picked with "Choose
 //!   folder…" is the one written in `<folder>\pick.txt`, and the line for Steam is copied to
@@ -35,7 +36,7 @@ use std::time::{Duration, Instant};
 
 use eframe::egui::{
     self, pos2, vec2, Event, Key, Modifiers, MouseWheelSource, MouseWheelUnit, PointerButton, Pos2,
-    RawInput, TouchPhase, ViewportBuilder, ViewportCommand,
+    RawInput, Rect, TouchPhase, ViewportBuilder, ViewportCommand,
 };
 
 /// The test folder, in test mode.
@@ -63,6 +64,14 @@ pub fn needs_admin() -> bool {
 pub fn admin_answer() -> Option<bool> {
     folder()?;
     Some(std::env::var_os("AE_BOOSTER_TEST_ADMIN").is_some_and(|answer| answer == "yes"))
+}
+
+/// The room on a pretend screen. `None`: there is enough for any window.
+pub fn screen() -> Option<Rect> {
+    folder()?;
+    let size = std::env::var("AE_BOOSTER_TEST_SCREEN").ok()?;
+    let (across, down) = size.split_once('x')?;
+    Some(Rect::from_min_size(Pos2::ZERO, vec2(across.parse().ok()?, down.parse().ok()?)))
 }
 
 /// Off screen, without taking the focus from whatever the user is doing.

@@ -27,6 +27,7 @@ mod theme;
 mod ui;
 mod updater;
 mod widgets;
+mod window;
 
 #[cfg(test)]
 mod tests;
@@ -38,7 +39,7 @@ mod art {
 
 use std::path::PathBuf;
 
-use eframe::egui;
+use eframe::egui::Vec2;
 
 use crate::i18n::Language;
 use crate::install::{Mode, APP_NAME};
@@ -168,32 +169,14 @@ fn booster() -> eframe::Result {
             return Ok(());
         }
     }
-    let mut viewport = egui::ViewportBuilder::default()
-        .with_title(APP_NAME)
-        .with_app_id("ae-booster")
-        .with_inner_size(options.window.unwrap_or([1200.0, 800.0]))
-        .with_min_inner_size([1060.0, 720.0])
-        .with_decorations(false)
-        .with_icon(ui::icon_image());
+    let size = options.window.map_or(ui::SIZE, Vec2::from);
     let hidden = shooting || test_mode::folder().is_some();
-    if hidden {
-        viewport = test_mode::out_of_the_way(viewport);
-    }
-    let native = eframe::NativeOptions {
-        viewport,
-        centered: !hidden,
-        ..Default::default()
-    };
-    eframe::run_native(
-        APP_NAME,
-        native,
-        Box::new(|cc| {
-            if let Some(instance) = instance {
-                instance.answer(single_instance::window_handle(cc), cc.egui_ctx.clone());
-            }
-            Ok(Box::new(ui::App::new(cc, options)))
-        }),
-    )
+    window::run(APP_NAME, "ae-booster", size, hidden, |cc| {
+        if let Some(instance) = instance {
+            instance.answer(single_instance::window_handle(cc), cc.egui_ctx.clone());
+        }
+        Box::new(ui::App::new(cc, options))
+    })
 }
 
 #[cfg(test)]

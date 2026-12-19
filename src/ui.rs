@@ -16,8 +16,7 @@ use std::time::Duration;
 
 use eframe::egui::{
     self, emath::easing, load::SizedTexture, pos2, vec2, Align, Color32, CursorIcon, Id, Key,
-    RawInput, Rect, RectAlign, ResizeDirection, RichText, Sense, Stroke, TextureHandle, Ui,
-    ViewportCommand,
+    RawInput, Rect, RectAlign, RichText, Sense, Stroke, TextureHandle, Ui, Vec2, ViewportCommand,
 };
 
 use crate::engine::game::{self, PhaseState};
@@ -40,6 +39,8 @@ use crate::widgets as w;
 
 use place::{Place, Shape, Step};
 
+/// The window's size, in points: the one it was drawn for.
+pub const SIZE: Vec2 = vec2(1200.0, 800.0);
 /// Samples the speed chart has room for (the engine keeps 6 minutes, one every 2 s).
 const HISTORY_CAP: usize = 180;
 /// The last requests the connection's chart shows.
@@ -66,7 +67,7 @@ pub struct Options {
     /// What to show in the picture: `settings`, `credits`, `log`, `scenery`, or the connection
     /// boost before (`setup`) and after (`steps`) the click that sets it up.
     pub shot_view: Option<String>,
-    /// The window's size when it opens.
+    /// Another size for the window (for the docs).
     pub window: Option<[f32; 2]>,
 }
 
@@ -369,10 +370,10 @@ impl eframe::App for App {
     }
 }
 
-/// How far down a window each point of the drawing (1200 × 800) goes, and the size of the letters
-/// and the small pieces in it, for the drawing's.
+/// How far down a window each point of the drawing ([`SIZE`]) goes, and the size of the letters and
+/// the small pieces in it, for the drawing's.
 fn sizes(screen: Rect) -> (f32, f32) {
-    let down = screen.height() / 800.0;
+    let down = screen.height() / SIZE.y;
     let size = down.min(screen.width() / 1150.0).clamp(0.9, 1.6);
     // (In steps: each size of letters takes room on the GPU.)
     (down, (size * 20.0).round() / 20.0)
@@ -448,8 +449,7 @@ fn draw(app: &mut App, ui: &mut Ui) {
     let lay = Layout::new(app.look(), screen, open, idle);
     app.scene.paint(&ctx, &painter, &lay.stage(), &p, t, animated);
     // The window moves by any part of it that isn't a button.
-    let background = ui.interact(screen, Id::unique("background"), Sense::click_and_drag());
-    if background.drag_started() {
+    if ui.interact(screen, Id::unique("background"), Sense::click_and_drag()).drag_started() {
         ctx.send_viewport_cmd(ViewportCommand::StartDrag);
     }
 
@@ -462,7 +462,7 @@ fn draw(app: &mut App, ui: &mut Ui) {
                 Layout::Pair(_) => pair::bar(ui, &p, screen),
                 Layout::Solo(lay) => lay.dividers(ui, &p),
             }
-            title_bar(app, ui, &p, screen, &snap, &background);
+            title_bar(app, ui, &p, screen, &snap);
             connection_part(app, ui, &p, &lay.connection(), &snap);
             cdn_part(app, ui, &p, &lay.cdn(), &snap);
             // (Gone before the rest gets to its place.)
@@ -475,8 +475,6 @@ fn draw(app: &mut App, ui: &mut Ui) {
     }
     if app.scenery {
         scenery_mode(app, ui, &p, screen, &snap, now, open);
-    } else {
-        resize_borders(ui, screen);
     }
     screenshot(app, &ctx, now);
 
@@ -542,24 +540,12 @@ pub fn window_buttons(ui: &mut Ui, p: &Palette, right: f32, cy: f32, can_close: 
     min.left()
 }
 
-fn title_bar(
-    app: &mut App,
-    ui: &mut Ui,
-    p: &Palette,
-    screen: Rect,
-    snap: &Snapshot,
-    background: &egui::Response,
-) {
+fn title_bar(app: &mut App, ui: &mut Ui, p: &Palette, screen: Rect, snap: &Snapshot) {
     let ctx = ui.ctx().clone();
-    let (height, middle, name) = match app.look() {
-        Look::Pair => (pair::BAR_H, pair::BAR_H / 2.0, 17.0),
-        Look::Solo => (72.0, 37.0, NAME),
+    let (middle, name) = match app.look() {
+        Look::Pair => (pair::BAR_H / 2.0, 17.0),
+        Look::Solo => (37.0, NAME),
     };
-    let on_bar = |at: egui::Pos2| at.y < screen.top() + height;
-    if background.double_clicked() && background.interact_pointer_pos().is_some_and(on_bar) {
-        let maximized = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
-        ctx.send_viewport_cmd(ViewportCommand::Maximized(!maximized));
-    }
     let cy = screen.top() + middle;
     let end = name_plate(ui, p, app.icon.as_ref(), screen.left() + 18.0, cy, name);
     if app.sim.is_some() {
@@ -1943,35 +1929,6 @@ fn choose_game_dir(app: &mut App) {
 }
 
 // ---------------------------------------------------------------------------------------
-// The frameless window's borders.
-
-fn resize_borders(ui: &Ui, screen: Rect) {
-    let ctx = ui.ctx();
-    let m = 6.0;
-    let c = 14.0;
-    let (l, r, t, b) = (screen.left(), screen.right(), screen.top(), screen.bottom());
-    let zones = [
-        (Rect::from_min_max(pos2(l, t), pos2(l + c, t + c)), ResizeDirection::NorthWest, CursorIcon::ResizeNwSe),
-        (Rect::from_min_max(pos2(r - c, t), pos2(r, t + c)), ResizeDirection::NorthEast, CursorIcon::ResizeNeSw),
-        (Rect::from_min_max(pos2(l, b - c), pos2(l + c, b)), ResizeDirection::SouthWest, CursorIcon::ResizeNeSw),
-        (Rect::from_min_max(pos2(r - c, b - c), pos2(r, b)), ResizeDirection::SouthEast, CursorIcon::ResizeNwSe),
-        (Rect::from_min_max(pos2(l + c, t), pos2(r - c, t + m)), ResizeDirection::North, CursorIcon::ResizeVertical),
-        (Rect::from_min_max(pos2(l + c, b - m), pos2(r - c, b)), ResizeDirection::South, CursorIcon::ResizeVertical),
-        (Rect::from_min_max(pos2(l, t + c), pos2(l + m, b - c)), ResizeDirection::West, CursorIcon::ResizeHorizontal),
-        (Rect::from_min_max(pos2(r - m, t + c), pos2(r, b - c)), ResizeDirection::East, CursorIcon::ResizeHorizontal),
-    ];
-    for (k, (zone, dir, cursor)) in zones.into_iter().enumerate() {
-        let resp = ui.interact(zone, Id::unique(("border", k)), Sense::drag());
-        if resp.hovered() || resp.dragged() {
-            ctx.set_cursor_icon(cursor);
-        }
-        if resp.drag_started() {
-            ctx.send_viewport_cmd(ViewportCommand::BeginResize(dir));
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------------------
 // Screenshots for the README (`--screenshot <file.png>`).
 
 fn screenshot(app: &mut App, ctx: &egui::Context, now: f64) {
@@ -2017,7 +1974,6 @@ mod tests {
     use crate::relay::Request;
 
     const LOOKS: [Look; 2] = [Look::Pair, Look::Solo];
-    const USUAL: egui::Vec2 = vec2(1200.0, 800.0);
 
     #[link(name = "user32")]
     extern "system" {
@@ -2049,6 +2005,8 @@ mod tests {
         ctx: egui::Context,
         app: App,
         time: f64,
+        /// What it asked of Windows so far.
+        asked: Vec<ViewportCommand>,
     }
 
     impl Window {
@@ -2061,7 +2019,7 @@ mod tests {
                 ..Options::default()
             };
             let app = App::new(&eframe::CreationContext::_new_kittest(ctx.clone()), options);
-            let mut w = Self { ctx, app, time: 0.0 };
+            let mut w = Self { ctx, app, time: 0.0, asked: Vec::new() };
             // (The water brings the interface in.)
             for _ in 0..12 {
                 w.frame(Vec::new());
@@ -2070,14 +2028,14 @@ mod tests {
         }
 
         fn frame(&mut self, events: Vec<Event>) {
-            self.frame_of(events, USUAL, draw);
+            self.frame_of(events, SIZE, draw);
         }
 
         /// Draws only a part of it. Returns what was drawn.
         fn frame_of(
             &mut self,
             events: Vec<Event>,
-            size: egui::Vec2,
+            size: Vec2,
             what: impl Fn(&mut App, &mut Ui),
         ) -> Vec<ClippedShape> {
             self.time += 0.1;
@@ -2090,21 +2048,34 @@ mod tests {
             let mut out = self.ctx.run_ui(input, |ui| what(&mut self.app, ui));
             // (No screen to send the textures to.)
             out.textures_delta.clear();
+            for view in out.viewport_output.values_mut() {
+                self.asked.append(&mut view.commands);
+            }
             out.shapes
+        }
+
+        fn point(&mut self, at: egui::Pos2) {
+            self.frame(vec![Event::PointerMoved(at)]);
+        }
+
+        fn button(&mut self, pos: egui::Pos2, pressed: bool) {
+            self.frame(vec![Event::PointerButton {
+                pos,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            }]);
+        }
+
+        fn click_at(&mut self, at: egui::Pos2) {
+            self.point(at);
+            self.button(at, true);
+            self.button(at, false);
         }
 
         fn click(&mut self, id: Id) {
             let button = self.ctx.read_response(id).expect("the button is on screen");
-            let pos = button.rect.center();
-            self.frame(vec![Event::PointerMoved(pos)]);
-            for pressed in [true, false] {
-                self.frame(vec![Event::PointerButton {
-                    pos,
-                    button: PointerButton::Primary,
-                    pressed,
-                    modifiers: Modifiers::NONE,
-                }]);
-            }
+            self.click_at(button.rect.center());
             self.frame(Vec::new());
         }
     }
@@ -2184,14 +2155,46 @@ mod tests {
                 connection: Some(Status::default()),
                 ..Snapshot::default()
             };
-            let place = Layout::new(look, Rect::from_min_size(pos2(0.0, 0.0), USUAL), 0.0, 0.0).connection();
-            w.frame_of(Vec::new(), USUAL, |app, ui| connection_part(app, ui, &theme::PALETTE, &place, &snap));
+            let place = Layout::new(look, Rect::from_min_size(pos2(0.0, 0.0), SIZE), 0.0, 0.0).connection();
+            w.frame_of(Vec::new(), SIZE, |app, ui| connection_part(app, ui, &theme::PALETTE, &place, &snap));
             assert!(matches!(w.app.setup, Setup::Before));
         }
     }
 
-    /// The smallest window, the usual one, and those of full HD and 1440p screens; and a tall one.
-    const SIZES: [egui::Vec2; 5] = [vec2(1060.0, 720.0), USUAL, vec2(1920.0, 1032.0), vec2(2560.0, 1400.0), vec2(1060.0, 1300.0)];
+    #[test]
+    fn the_window_moves_and_keeps_its_size() {
+        alone("moving_alone", |_| {});
+    }
+
+    /// By its corners, its borders and its title bar.
+    #[test]
+    #[ignore = "started by the test above"]
+    fn moving_alone() {
+        if std::env::var_os(ALONE).is_none() {
+            return;
+        }
+        for look in LOOKS {
+            let mut w = Window::open("", look);
+            for (x, y) in [0.0, 0.5, 1.0].into_iter().flat_map(|x| [0.0, 0.025, 1.0].map(|y| (x, y))) {
+                let at = pos2(1.0 + x * (SIZE.x - 2.0), 1.0 + y * (SIZE.y - 2.0));
+                w.asked.clear();
+                w.point(at);
+                w.button(at, true);
+                let towards_the_middle = at.lerp(pos2(SIZE.x / 2.0, 0.45 * SIZE.y), 0.1);
+                w.point(towards_the_middle);
+                w.button(towards_the_middle, false);
+                assert!(matches!(w.asked[..], [ViewportCommand::StartDrag]), "{look:?}, moved by {at:?}: {:?}", w.asked);
+
+                w.asked.clear();
+                w.click_at(at);
+                w.click_at(at);
+                assert!(w.asked.is_empty(), "{look:?}, two clicks at {at:?}: {:?}", w.asked);
+            }
+        }
+    }
+
+    /// The window's size, and others that the pieces have room in too (`--window`).
+    const SIZES: [Vec2; 5] = [vec2(1060.0, 720.0), SIZE, vec2(1920.0, 1032.0), vec2(2560.0, 1400.0), vec2(1060.0, 1300.0)];
 
     #[test]
     fn the_pieces_have_room_in_every_window() {
