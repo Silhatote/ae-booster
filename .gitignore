@@ -1,0 +1,5 @@
+/target
+# The installer that scripts/build-release.ps1 makes.
+/dist
+# Local editor/tool configuration (paths specific to this machine).
+/.claude/

@@ -1,0 +1,61 @@
+[package]
+name = "ae-booster"
+version = "0.1.0-test.2"
+edition = "2021"
+description = "Unofficial helper for Another Eden on Steam: speeds up the first download, shortens the waits for the game's server and mutes the game in the background"
+authors = ["Oz Vessalius (@Silhatote)"]
+license = "MIT"
+
+[dependencies]
+# OpenGL (glow) instead of wgpu: much less memory, and the app only draws 2D.
+eframe = { version = "0.37", default-features = false, features = ["glow", "default_fonts", "system_fonts", "accesskit"] }
+image = { version = "0.25", default-features = false, features = ["png", "webp"] }
+# The clipboard, for the line that goes into Steam (text only).
+arboard = { version = "3.7", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Checks a downloaded update against the sum that GitHub tells.
+sha2 = "0.10"
+# The window's handle, for Windows calls made from other threads.
+raw-window-handle = "0.6"
+# HTTP/2 over rustls, trusting the Windows certificate store (like the browsers on the PC do).
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots", "http2"] }
+tokio = { version = "1", features = ["rt-multi-thread", "time", "sync", "macros", "net", "io-util"] }
+# What tokio has no setting for: how soon a silent connection counts as dead.
+socket2 = { version = "0.6", features = ["all"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Media_Audio",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+# The icon, version info and manifest inside the executable.
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true
+
+# Development builds: no debug info (much smaller), and optimized dependencies so the 30 MB
+# manifests parse as fast as in the release build.
+[profile.dev]
+debug = false
+
+[profile.dev.package."*"]
+opt-level = 2

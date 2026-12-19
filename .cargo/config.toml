@@ -1,0 +1,4 @@
+# Links the C runtime into the executable. Otherwise it needs VCRUNTIME140.dll, which isn't part
+# of Windows: the program wouldn't open on a PC without the Visual C++ Redistributable.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
